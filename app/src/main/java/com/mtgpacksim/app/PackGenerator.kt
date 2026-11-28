@@ -143,7 +143,10 @@ class PackGenerator(private val pool: CardPool, private val rng: Random = Random
     }
 
     private fun add(list: List<Card>, foil: Boolean, slot: String) {
-        val card = pick(list) ?: return
+        // Only draw printings that exist in the finish this slot calls for, so foil-only
+        // printings don't turn non-foil slots into foils (and vice versa).
+        val matching = list.filter { if (foil) it.canBeFoil else it.canBeNonFoil }.ifEmpty { list }
+        val card = pick(matching) ?: return
         val isFoil = if (foil) card.canBeFoil else !card.canBeNonFoil
         out += PulledCard(card, isFoil, slot)
     }

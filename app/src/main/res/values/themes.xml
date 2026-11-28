@@ -5,5 +5,5 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
     <color name="bg">#0E0F14</color>
-    <color name="icon_bg">#1A1530</color>
+    <color name="icon_bg">#0E0F16</color>
 </resources>
