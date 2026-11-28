@@ -1,6 +1,7 @@
 package com.mtgpacksim.app
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -60,6 +61,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.random.Random
 
 /** Scryfall's image of the standard Magic card back. */
 const val CARD_BACK_URL = "https://backs.scryfall.io/large/0/a/0aeebaf5-8c7d-4636-9e82-8c27447861f7.jpg"
@@ -125,23 +127,23 @@ fun RevealView(o: OpeningState, onNext: () -> Unit) {
                     .graphicsLayer { translationX = shake.value },
                 contentAlignment = Alignment.Center,
             ) {
-                // The rest of the pack as a real stack: one layer per card left, so it visibly thins out.
-                val step = with(density) { min(3.dp.toPx(), 40.dp.toPx() / maxOf(remainingBelow, 1)) }
-                for (i in remainingBelow downTo 1) {
-                    val jitter = (((i * 37) % 7) - 3) * 0.45f
+                // The rest of the pack as one loose pile. Each card keeps its own slight
+                // askew for its whole life, so nothing shifts when the top card is pulled.
+                for (k in o.pack.size - 1 downTo o.index + 1) {
+                    val sk = askewFor(k)
                     MtgCardBack(
                         Modifier.matchParentSize().graphicsLayer {
-                            translationY = i * step
-                            translationX = jitter * 1.5f
-                            rotationZ = jitter
-                            shadowElevation = 2.dp.toPx()
+                            translationX = sk.dx.dp.toPx()
+                            translationY = sk.dy.dp.toPx()
+                            rotationZ = sk.rot
+                            shadowElevation = 1.5.dp.toPx()
                             shape = CardShape
                             clip = true
                         },
                     )
                 }
                 key(o.packId, o.index) {
-                    TopCard(pulled, onRevealed = { revealed = true }, onTossed = onNext)
+                    TopCard(pulled, askewFor(o.index), onRevealed = { revealed = true }, onTossed = onNext)
                 }
             }
             if (celebrate) {
@@ -154,8 +156,14 @@ fun RevealView(o: OpeningState, onNext: () -> Unit) {
 
         Spacer(Modifier.height(18.dp))
         Column(Modifier.heightIn(min = 84.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            AnimatedVisibility(visible = revealed, enter = fadeIn() + slideInVertically { it / 3 }) {
-                CardInfo(pulled)
+            key(o.packId, o.index) {
+                AnimatedVisibility(
+                    visible = revealed,
+                    enter = fadeIn() + slideInVertically { it / 3 },
+                    exit = ExitTransition.None,
+                ) {
+                    CardInfo(pulled)
+                }
             }
         }
         Text(
@@ -196,6 +204,7 @@ private fun CardInfo(pulled: PulledCard) {
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.TopCard(
     pulled: PulledCard,
+    rest: Askew,
     onRevealed: () -> Unit,
     onTossed: () -> Unit,
 ) {
@@ -260,8 +269,12 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
     )
     val liftDp = with(density) { 10.dp.toPx() }
     val bobDp = with(density) { 4.dp.toPx() }
-    val hoverY = -hoverIn.value * (liftDp + bobDp * bob)
-    val hoverTilt = hoverIn.value * (bob - 0.5f) * 1.4f
+    // Straighten out of the pile as the card is lifted/flipped, then hover.
+    val settle = 1f - maxOf(hoverIn.value, flip.value)
+    val restX = with(density) { rest.dx.dp.toPx() } * settle
+    val restY = with(density) { rest.dy.dp.toPx() } * settle
+    val hoverY = restY - hoverIn.value * (liftDp + bobDp * bob)
+    val hoverTilt = rest.rot * settle + hoverIn.value * (bob - 0.5f) * 1.4f
 
     if (faceUp && pulled.isHit) {
         Box(
@@ -282,6 +295,7 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
             .matchParentSize()
             .graphicsLayer {
                 val f = flip.value
+                translationX = restX
                 translationY = offsetY.value + hoverY
                 rotationX = 180f * f
                 rotationZ = hoverTilt
@@ -341,4 +355,16 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
             }
         }
     }
+}
+
+data class Askew(val dx: Float, val dy: Float, val rot: Float)
+
+/** Stable pseudo-random "messy pile" offset for the card at [position] in the pack. */
+fun askewFor(position: Int): Askew {
+    val r = Random(position * 7919 + 13)
+    return Askew(
+        dx = (r.nextFloat() - 0.5f) * 8f,  // dp
+        dy = (r.nextFloat() - 0.5f) * 6f,  // dp
+        rot = (r.nextFloat() - 0.5f) * 5f, // degrees
+    )
 }
