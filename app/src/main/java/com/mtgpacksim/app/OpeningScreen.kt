@@ -129,7 +129,7 @@ fun OpeningScreen(o: OpeningState, ui: UiState, vm: PackViewModel) {
                 )
                 o.phase == Phase.Sealed -> key(o.packId) { SealedPack(o.set, o.packType, onOpen = vm::openPack) }
                 o.phase == Phase.Revealing -> RevealView(o, onNext = vm::next)
-                else -> SummaryView(o, ui, onAgain = vm::openAnother, onChangePack = vm::back)
+                else -> SummaryView(o, ui, onAgain = vm::openAnother, onChangePack = vm::back, onReset = vm::resetSession)
             }
         }
     }
@@ -234,7 +234,11 @@ private fun SealedPack(set: MtgSet, type: PackType, onOpen: () -> Unit) {
 // ---------------- summary ----------------
 
 @Composable
-private fun SummaryView(o: OpeningState, ui: UiState, onAgain: () -> Unit, onChangePack: () -> Unit) {
+private fun SummaryView(o: OpeningState, ui: UiState, onAgain: () -> Unit, onChangePack: () -> Unit, onReset: () -> Unit) {
+    var confirmReset by remember { mutableStateOf(false) }
+    if (confirmReset) {
+        ResetSessionDialog(ui.packsOpened, ui.sessionValue, onConfirm = onReset, onDismiss = { confirmReset = false })
+    }
     var detail by remember { mutableStateOf<PulledCard?>(null) }
     var sortByValue by remember { mutableStateOf(false) }
     val total = o.pack.sumOf { it.price ?: 0.0 }
@@ -261,6 +265,12 @@ private fun SummaryView(o: OpeningState, ui: UiState, onAgain: () -> Unit, onCha
                     Column(horizontalAlignment = Alignment.End) {
                         Text("This session", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("${ui.packsOpened} packs · ${formatUsd(ui.sessionValue)}", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Reset session",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { confirmReset = true }.padding(4.dp),
+                        )
                     }
                 }
                 if (best != null && best.price != null) {

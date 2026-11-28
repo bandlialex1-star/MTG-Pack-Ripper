@@ -142,6 +142,8 @@ class PackViewModel : ViewModel() {
         if (it.index < it.pack.size - 1) it.copy(index = it.index + 1) else it.copy(phase = Phase.Summary)
     }
 
+    fun resetSession() = _ui.update { it.copy(packsOpened = 0, sessionValue = 0.0, bestPull = null) }
+
     fun skipToSummary() = setOpening { it.copy(phase = Phase.Summary) }
 
     fun openAnother() {

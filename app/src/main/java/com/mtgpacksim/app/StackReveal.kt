@@ -30,6 +30,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.min
@@ -95,25 +97,57 @@ fun RevealView(o: OpeningState, onNext: () -> Unit) {
         LinearProgressIndicator(progress = { (o.index + 1f) / o.pack.size }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(20.dp))
 
+        val tier = valueTier(pulled.price)
+        val celebrate = revealed && tier > 0
+        val haptic = LocalHapticFeedback.current
+        val density = LocalDensity.current
+        val shake = remember(o.packId, o.index) { Animatable(0f) }
+        LaunchedEffect(celebrate) {
+            if (!celebrate) return@LaunchedEffect
+            if (tier >= 3) {
+                val amp = with(density) { (if (tier >= 4) 12.dp else 7.dp).toPx() }
+                repeat(8) { i -> shake.animateTo(if (i % 2 == 0) amp * (1f - i / 9f) else -amp * (1f - i / 9f), tween(45)) }
+                shake.animateTo(0f, tween(60))
+            }
+        }
+        LaunchedEffect(celebrate) {
+            if (!celebrate) return@LaunchedEffect
+            repeat(tier) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                delay(120)
+            }
+        }
+
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            if (celebrate) key(o.packId, o.index) { CelebrationBackdrop(tier, Modifier.matchParentSize()) }
             Box(
-                Modifier.widthIn(max = 400.dp).fillMaxWidth(0.84f).aspectRatio(CARD_RATIO),
+                Modifier.widthIn(max = 380.dp).fillMaxWidth(0.8f).aspectRatio(CARD_RATIO)
+                    .graphicsLayer { translationX = shake.value },
                 contentAlignment = Alignment.Center,
             ) {
-                // The rest of the pack, stacked underneath.
-                val layers = min(remainingBelow, 4)
-                for (i in layers downTo 1) {
+                // The rest of the pack as a real stack: one layer per card left, so it visibly thins out.
+                val step = with(density) { min(3.dp.toPx(), 40.dp.toPx() / maxOf(remainingBelow, 1)) }
+                for (i in remainingBelow downTo 1) {
+                    val jitter = (((i * 37) % 7) - 3) * 0.45f
                     MtgCardBack(
                         Modifier.matchParentSize().graphicsLayer {
-                            translationY = i * 7.dp.toPx()
-                            scaleX = 1f - i * 0.025f
-                            scaleY = 1f - i * 0.025f
-                            alpha = 1f - i * 0.12f
+                            translationY = i * step
+                            translationX = jitter * 1.5f
+                            rotationZ = jitter
+                            shadowElevation = 2.dp.toPx()
+                            shape = CardShape
+                            clip = true
                         },
                     )
                 }
                 key(o.packId, o.index) {
                     TopCard(pulled, onRevealed = { revealed = true }, onTossed = onNext)
+                }
+            }
+            if (celebrate) {
+                key(o.packId, o.index) {
+                    SparkBurst(tier, Modifier.matchParentSize())
+                    ValueBanner(tier, pulled.price ?: 0.0, Modifier.align(Alignment.TopCenter))
                 }
             }
         }
@@ -215,11 +249,25 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
         label = "glowAlpha",
     )
 
+    // Subtle hover once the card is face up.
+    val hoverIn = remember { Animatable(0f) }
+    LaunchedEffect(faceUp) { if (faceUp) hoverIn.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
+    val bob by pulse.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "bob",
+    )
+    val liftDp = with(density) { 10.dp.toPx() }
+    val bobDp = with(density) { 4.dp.toPx() }
+    val hoverY = -hoverIn.value * (liftDp + bobDp * bob)
+    val hoverTilt = hoverIn.value * (bob - 0.5f) * 1.4f
+
     if (faceUp && pulled.isHit) {
         Box(
             Modifier.matchParentSize()
                 .graphicsLayer {
-                    translationY = offsetY.value
+                    translationY = offsetY.value + hoverY
                     scaleX = 1.22f
                     scaleY = 1.16f
                     alpha = glow
@@ -234,8 +282,11 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
             .matchParentSize()
             .graphicsLayer {
                 val f = flip.value
-                translationY = offsetY.value
+                translationY = offsetY.value + hoverY
                 rotationX = 180f * f
+                rotationZ = hoverTilt
+                shadowElevation = (4f + 22f * hoverIn.value) * density.density
+                shape = CardShape
                 val lift = 1f + 0.1f * sin(PI * f).toFloat()
                 scaleX = lift
                 scaleY = lift

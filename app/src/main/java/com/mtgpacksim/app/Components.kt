@@ -185,3 +185,18 @@ fun PackType.colors(): List<Color> = when (this) {
     PackType.SET -> listOf(Color(0xFF0B3440), Color(0xFF1C8A8A), Color(0xFF6FD6C4))
     PackType.COLLECTOR -> listOf(Color(0xFF050505), Color(0xFF2E2410), Color(0xFFB08A2E), Color(0xFF111111))
 }
+
+@Composable
+fun ResetSessionDialog(packs: Int, value: Double, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Reset session?") },
+        text = { Text("This clears $packs packs and ${formatUsd(value)} pulled, plus your session best pull.") },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { onConfirm(); onDismiss() }) { Text("Reset") }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
+}
