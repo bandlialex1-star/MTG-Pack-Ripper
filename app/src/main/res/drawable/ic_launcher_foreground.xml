@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- back card -->
+    <path android:fillColor="#5B4BB7"
+        android:pathData="M30,36 L58,29 L68,72 L40,79 Z" />
+    <!-- front card -->
+    <path android:fillColor="#E8B84A"
+        android:pathData="M42,30 L70,30 L70,78 L42,78 Z" />
+    <path android:fillColor="#1A1530"
+        android:pathData="M46,34 L66,34 L66,56 L46,56 Z" />
+    <!-- sparkle -->
+    <path android:fillColor="#FFF4D6"
+        android:pathData="M56,38 L58,43 L63,45 L58,47 L56,52 L54,47 L49,45 L54,43 Z" />
+    <path android:fillColor="#1A1530"
+        android:pathData="M46,60 L66,60 L66,63 L46,63 Z M46,66 L60,66 L60,69 L46,69 Z" />
+</vector>
