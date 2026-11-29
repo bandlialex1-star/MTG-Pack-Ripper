@@ -315,23 +315,10 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
     }
 
     val velocity = remember { VelocityTracker() }
+    // Touches go to this untransformed box, so swipe directions stay true after the card flips.
     Box(
         Modifier
             .matchParentSize()
-            .graphicsLayer {
-                val f = flip.value
-                translationX = restX + offsetX.value
-                translationY = offsetY.value + hoverY
-                // Turn over on the long (vertical) edge.
-                rotationY = 180f * f * flipDir
-                rotationZ = hoverTilt
-                shadowElevation = (4f + 22f * hoverIn.value + 20f * (zoom.value - 1f)) * density.density
-                shape = CardShape
-                val lift = (1f + 0.08f * sin(PI * f).toFloat()) * zoom.value
-                scaleX = lift
-                scaleY = lift
-                cameraDistance = 16f * density.density
-            }
             .pointerInput(Unit) {
                 detectTapGestures {
                     if (faceUp) {
@@ -396,14 +383,33 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
                 )
             },
     ) {
-        if (flip.value < 0.5f) {
-            MtgCardBack(Modifier.fillMaxSize())
-        } else {
-            Box(Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }) {
-                CardFace(
-                    pulled,
-                    Modifier.fillMaxSize().then(if (pulled.isHit) Modifier.border(3.dp, accent, CardShape) else Modifier),
-                )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val f = flip.value
+                    translationX = restX + offsetX.value
+                    translationY = offsetY.value + hoverY
+                    // Turn over on the long (vertical) edge.
+                    rotationY = 180f * f * flipDir
+                    rotationZ = hoverTilt
+                    shadowElevation = (4f + 22f * hoverIn.value + 20f * (zoom.value - 1f)) * density.density
+                    shape = CardShape
+                    val lift = (1f + 0.08f * sin(PI * f).toFloat()) * zoom.value
+                    scaleX = lift
+                    scaleY = lift
+                    cameraDistance = 16f * density.density
+                }
+        ) {
+            if (flip.value < 0.5f) {
+                MtgCardBack(Modifier.fillMaxSize())
+            } else {
+                Box(Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }) {
+                    CardFace(
+                        pulled,
+                        Modifier.fillMaxSize().then(if (pulled.isHit) Modifier.border(3.dp, accent, CardShape) else Modifier),
+                    )
+                }
             }
         }
     }
