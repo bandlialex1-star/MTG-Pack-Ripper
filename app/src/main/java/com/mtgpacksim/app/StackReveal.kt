@@ -177,7 +177,7 @@ fun RevealView(o: OpeningState, onNext: () -> Unit) {
             }
         }
         Text(
-            if (revealed) "Tap to zoom · swipe left or right for the next card" else "Flick the card up (or tap) to flip it",
+            if (revealed) "Tap to zoom · swipe left or right for the next card" else "Swipe left or right (or tap) to flip it",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(vertical = 8.dp),
@@ -207,7 +207,7 @@ private fun CardInfo(pulled: PulledCard) {
 
 /**
  * The top card of the stack.
- * Face down: drag or flick up and the card turns over on its long edge; tap also flips it.
+ * Face down: swipe left or right and the card turns over on its long edge; tap also flips it.
  * Face up: tap to zoom in/out, swipe left or right to send it away and move on.
  */
 @Composable
@@ -233,6 +233,7 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
     val zoom = remember { Animatable(1f) }
     var faceUp by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var flipDir by remember { mutableStateOf(1f) } // which way the card turns over
 
     LaunchedEffect(zoomed) {
         zoom.animateTo(if (zoomed) 1.38f else 1f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow))
@@ -242,6 +243,7 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
         if (busy || faceUp) return
         busy = true
         scope.launch {
+            launch { offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) }
             launch { offsetY.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) }
             flip.animateTo(1f, tween(360, easing = FastOutSlowInEasing))
             faceUp = true
@@ -295,7 +297,7 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
     val restX = with(density) { rest.dx.dp.toPx() } * settle
     val restY = with(density) { rest.dy.dp.toPx() } * settle
     val hoverY = restY - hoverIn.value * calm * (liftDp + bobDp * bob)
-    val swipeTilt = offsetX.value / swipePx * 8f
+    val swipeTilt = if (faceUp) offsetX.value / swipePx * 8f else 0f
     val hoverTilt = rest.rot * settle + hoverIn.value * calm * (bob - 0.5f) * 1.4f + swipeTilt
 
     if (faceUp && pulled.isHit) {
@@ -321,7 +323,7 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
                 translationX = restX + offsetX.value
                 translationY = offsetY.value + hoverY
                 // Turn over on the long (vertical) edge.
-                rotationY = 180f * f
+                rotationY = 180f * f * flipDir
                 rotationZ = hoverTilt
                 shadowElevation = (4f + 22f * hoverIn.value + 20f * (zoom.value - 1f)) * density.density
                 shape = CardShape
@@ -352,13 +354,14 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
                         if (!busy) {
                             change.consume()
                             if (!faceUp) {
-                                // Face down: pull up to turn it over (down is allowed a little, with resistance).
-                                y += if (y + drag.y > 0f) drag.y * 0.25f else drag.y
-                                velocity.addPosition(change.uptimeMillis, Offset(0f, y))
-                                val ny = y
+                                // Face down: swipe sideways to turn it over on the long edge.
+                                x += drag.x
+                                velocity.addPosition(change.uptimeMillis, Offset(x, 0f))
+                                val nx = x
+                                if (nx != 0f) flipDir = if (nx > 0f) 1f else -1f
                                 scope.launch {
-                                    offsetY.snapTo(ny)
-                                    flip.snapTo((-ny / liftPx).coerceIn(0f, 0.95f))
+                                    offsetX.snapTo(nx * 0.3f)
+                                    flip.snapTo((kotlin.math.abs(nx) / liftPx).coerceIn(0f, 0.95f))
                                 }
                             } else {
                                 // Face up: slide sideways.
@@ -373,7 +376,12 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
                         if (!busy) {
                             val v = velocity.calculateVelocity()
                             if (!faceUp) {
-                                if (v.y < -flingVelocity || flip.value > 0.45f) finishFlip() else settleBack()
+                                if (kotlin.math.abs(v.x) > flingVelocity || flip.value > 0.45f) {
+                                    if (v.x != 0f && kotlin.math.abs(v.x) > flingVelocity) flipDir = if (v.x > 0f) 1f else -1f
+                                    finishFlip()
+                                } else {
+                                    settleBack()
+                                }
                             } else {
                                 val fx = offsetX.value
                                 when {
