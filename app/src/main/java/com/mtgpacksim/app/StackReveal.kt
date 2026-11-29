@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -234,6 +235,9 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
     var faceUp by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var flipDir by remember { mutableStateOf(1f) } // which way the card turns over
+    // Gesture handlers live for the card's lifetime, so read the latest values through these.
+    val currentZoomed by rememberUpdatedState(zoomed)
+    val currentOnZoomChange by rememberUpdatedState(onZoomChange)
 
     LaunchedEffect(zoomed) {
         zoom.animateTo(if (zoomed) 1.38f else 1f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow))
@@ -256,7 +260,7 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
     fun toss(direction: Float) {
         if (busy || !faceUp) return
         busy = true
-        onZoomChange(false)
+        currentOnZoomChange(false)
         scope.launch {
             offsetX.animateTo(direction * tossPx, tween(240, easing = FastOutSlowInEasing))
             onTossed()
@@ -322,7 +326,7 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
             .pointerInput(Unit) {
                 detectTapGestures {
                     if (faceUp) {
-                        if (!busy) onZoomChange(!zoomed)
+                        if (!busy) currentOnZoomChange(!currentZoomed)
                     } else {
                         finishFlip()
                     }
@@ -364,17 +368,20 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
                             val v = velocity.calculateVelocity()
                             if (!faceUp) {
                                 if (kotlin.math.abs(v.x) > flingVelocity || flip.value > 0.45f) {
-                                    if (v.x != 0f && kotlin.math.abs(v.x) > flingVelocity) flipDir = if (v.x > 0f) 1f else -1f
                                     finishFlip()
                                 } else {
                                     settleBack()
                                 }
                             } else {
                                 val fx = offsetX.value
-                                when {
-                                    v.x > flingVelocity || fx > swipePx -> toss(1f)
-                                    v.x < -flingVelocity || fx < -swipePx -> toss(-1f)
-                                    else -> settleBack()
+                                val far = kotlin.math.abs(fx) > swipePx
+                                val flung = kotlin.math.abs(v.x) > flingVelocity
+                                if (far || flung) {
+                                    // Go the way the card was dragged; fall back to the fling direction.
+                                    val dir = if (fx != 0f) kotlin.math.sign(fx) else kotlin.math.sign(v.x)
+                                    toss(if (dir == 0f) 1f else dir)
+                                } else {
+                                    settleBack()
                                 }
                             }
                         }
@@ -383,23 +390,30 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
                 )
             },
     ) {
+        // Flat layer: position, tilt, zoom and shadow (always in screen space).
         Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val f = flip.value
                     translationX = restX + offsetX.value
                     translationY = offsetY.value + hoverY
-                    // Turn over on the long (vertical) edge.
-                    rotationY = 180f * f * flipDir
                     rotationZ = hoverTilt
-                    shadowElevation = (4f + 22f * hoverIn.value + 20f * (zoom.value - 1f)) * density.density
-                    shape = CardShape
-                    val lift = (1f + 0.08f * sin(PI * f).toFloat()) * zoom.value
+                    val lift = (1f + 0.08f * sin(PI * flip.value).toFloat()) * zoom.value
                     scaleX = lift
                     scaleY = lift
+                    shadowElevation = if (flip.value > 0.05f && flip.value < 0.95f) 0f
+                    else (4f + 22f * hoverIn.value + 20f * (zoom.value - 1f)) * density.density
+                    shape = CardShape
+                },
+        ) {
+        // 3D layer: only the turn-over on the long edge.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    rotationY = 180f * flip.value * flipDir
                     cameraDistance = 16f * density.density
-                }
+                },
         ) {
             if (flip.value < 0.5f) {
                 MtgCardBack(Modifier.fillMaxSize())
@@ -411,6 +425,7 @@ private fun androidx.compose.foundation.layout.BoxScope.TopCard(
                     )
                 }
             }
+        }
         }
     }
 }
