@@ -13,10 +13,38 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
-      - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+          gradle-version: '8.13'
+
+      - name: Build APKs (personal + store test build)
+        run: gradle :app:assemblePersonalDebug :app:assembleStoreDebug --no-daemon --stacktrace
+
       - uses: actions/upload-artifact@v4
         with:
           name: MTG-Pack-Sim-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/personal/debug/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pack-Ripper-store-test-apk
+          path: app/build/outputs/apk/store/debug/*.apk
+
+      # Google Play upload bundle. Only runs once the upload key secrets are added to the repo.
+      - name: Decode upload key
+        id: key
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$UPLOAD_KEYSTORE_BASE64" ]; then
+            echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "path=$RUNNER_TEMP/upload.jks" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build Play Store bundle (.aab)
+        if: steps.key.outputs.path != ''
+        env:
+          UPLOAD_KEYSTORE_PATH: ${{ steps.key.outputs.path }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+        run: gradle :app:bundleStoreRelease --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: steps.key.outputs.path != ''
+        with:
+          name: Pack-Ripper-PlayStore-aab
+          path: app/build/outputs/bundle/storeRelease/*.aab

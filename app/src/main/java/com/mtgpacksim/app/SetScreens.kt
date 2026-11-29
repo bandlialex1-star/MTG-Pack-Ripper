@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -83,6 +84,7 @@ fun SetListScreen(ui: UiState, vm: PackViewModel) {
                     if (ui.packsOpened > 0) {
                         TextButton(onClick = { confirmReset = true }) { Text("Reset") }
                     }
+                    IconButton(onClick = vm::showAbout) { Icon(Icons.Default.Info, "About") }
                 },
             )
         },

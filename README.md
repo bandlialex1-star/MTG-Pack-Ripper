@@ -12,3 +12,11 @@ Push this folder to a GitHub repo. The `Build APK` workflow runs on every push; 
 A fixed debug keystore is included so new builds install over old ones.
 
 Odds follow approximate published collation and are a simulation, not exact. Not affiliated with Wizards of the Coast or Scryfall.
+
+## Two editions
+- **personal** (`com.mtgpacksim.app`, "Pack Sim"): your own build with the PackSim icon and the official card back.
+- **store** (`com.packripper.app`, "Pack Ripper"): Google Play build with an original icon and no Wizards logos.
+
+Play Store listing text, questionnaire answers and the 512px icon are in `store-listing/`. Privacy policy: `PRIVACY.md`.
+
+The Play upload bundle builds only when the repo has the `UPLOAD_KEYSTORE_BASE64` and `UPLOAD_KEYSTORE_PASSWORD` secrets. The upload key is never committed.

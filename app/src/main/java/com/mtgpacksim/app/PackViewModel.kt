@@ -16,6 +16,7 @@ sealed interface Screen {
     data object Sets : Screen
     data class ChoosePack(val set: MtgSet) : Screen
     data object Opening : Screen
+    data object About : Screen
 }
 
 enum class SetFilter(val label: String, val types: Set<String>?) {
@@ -85,6 +86,8 @@ class PackViewModel : ViewModel() {
             }
         }
     }
+
+    fun showAbout() = _ui.update { it.copy(screen = Screen.About) }
 
     fun setQuery(q: String) = _ui.update { it.copy(query = q) }
     fun setFilter(f: SetFilter) = _ui.update { it.copy(filter = f) }
@@ -161,6 +164,7 @@ class PackViewModel : ViewModel() {
                 _ui.update { it.copy(screen = if (set != null) Screen.ChoosePack(set) else Screen.Sets, opening = null) }
             }
             is Screen.ChoosePack -> _ui.update { it.copy(screen = Screen.Sets) }
+            Screen.About -> _ui.update { it.copy(screen = Screen.Sets) }
             Screen.Sets -> Unit
         }
     }

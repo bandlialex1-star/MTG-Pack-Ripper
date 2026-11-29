@@ -358,7 +358,8 @@ private fun CardDetailDialog(p: PulledCard, onDismiss: () -> Unit) {
             Text(p.card.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text(p.tags.uppercase(), style = MaterialTheme.typography.labelMedium, color = rarityColor(p), textAlign = TextAlign.Center)
             Text(
-                "${p.card.setName} · #${p.card.collectorNumber} · ${p.slot}",
+                "${p.card.setName} · #${p.card.collectorNumber} · ${p.slot}" +
+                    (p.card.artist?.let { "\nIllustrated by $it" } ?: ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

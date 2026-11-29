@@ -21,6 +21,11 @@ import okhttp3.OkHttpClient
 import java.util.Locale
 
 class PackApp : Application(), ImageLoaderFactory {
+    override fun onCreate() {
+        super.onCreate()
+        Scryfall.init(cacheDir)
+    }
+
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
         .components { add(SvgDecoder.Factory()) }
         .okHttpClient {
@@ -50,6 +55,7 @@ fun PackSimApp(vm: PackViewModel = viewModel()) {
     Crossfade(targetState = ui.screen, label = "screen") { screen ->
         when (screen) {
             Screen.Sets -> SetListScreen(ui, vm)
+            Screen.About -> AboutScreen(onBack = vm::back)
             is Screen.ChoosePack -> PackChooserScreen(
                 set = screen.set,
                 onBack = vm::back,

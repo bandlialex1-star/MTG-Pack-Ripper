@@ -7,6 +7,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
@@ -17,12 +18,34 @@ object Scryfall {
     private const val BASE = "https://api.scryfall.com"
     private val SKIP_LAYOUTS = setOf("token", "double_faced_token", "emblem", "art_series", "planar", "scheme", "vanguard")
 
+    // Scryfall limits /cards/search to 2 requests per second; stay a bit under that.
+    private const val SEARCH_DELAY_MS = 550L
+    private const val CACHE_TTL_MS = 24L * 60 * 60 * 1000 // card lists and prices change daily at most
+
+    private var cacheDir: File? = null
+
+    /** Call once at startup so responses are cached on the device for a day. */
+    fun init(dir: File) {
+        cacheDir = File(dir, "scryfall").apply { mkdirs() }
+    }
+
+    private fun cacheFile(url: String): File? =
+        cacheDir?.let { File(it, Integer.toHexString(url.hashCode()) + "_" + url.length + ".json") }
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
     private suspend fun getJson(url: String): JSONObject = withContext(Dispatchers.IO) {
+        val cached = cacheFile(url)
+        if (cached != null && cached.exists() && System.currentTimeMillis() - cached.lastModified() < CACHE_TTL_MS) {
+            try {
+                return@withContext JSONObject(cached.readText())
+            } catch (e: Exception) {
+                cached.delete()
+            }
+        }
         val req = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
@@ -34,8 +57,15 @@ object Scryfall {
                 // Search with no results: treat as an empty list.
                 return@withContext JSONObject().put("data", JSONArray()).put("has_more", false)
             }
+            if (resp.code == 429) throw IOException("Scryfall is busy right now. Try again in a minute.")
             if (!resp.isSuccessful) throw IOException("Scryfall returned HTTP ${resp.code}")
-            JSONObject(body)
+            val json = JSONObject(body)
+            try {
+                cached?.writeText(body)
+            } catch (e: Exception) {
+                // Cache is best-effort.
+            }
+            json
         }
     }
 
@@ -49,7 +79,7 @@ object Scryfall {
         val out = mutableListOf<Card>()
         fetchSearch("e:${set.code}", bonus = false, out = out, onProgress = onProgress)
         for (b in bonusSets) {
-            delay(120)
+            delay(SEARCH_DELAY_MS)
             try {
                 fetchSearch("e:${b.code}", bonus = true, out = out, onProgress = onProgress)
             } catch (e: IOException) {
@@ -70,7 +100,7 @@ object Scryfall {
             }
             onProgress(out.size)
             url = if (json.optBoolean("has_more")) json.str("next_page") else null
-            if (url != null) delay(120)
+            if (url != null) delay(SEARCH_DELAY_MS)
         }
     }
 
@@ -121,6 +151,7 @@ object Scryfall {
             usdFoil = prices?.str("usd_foil")?.toDoubleOrNull(),
             usdEtched = prices?.str("usd_etched")?.toDoubleOrNull(),
             scryfallUri = o.str("scryfall_uri"),
+            artist = o.str("artist") ?: faces?.optJSONObject(0)?.str("artist"),
             isBonusSheet = bonus,
         )
     }

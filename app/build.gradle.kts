@@ -6,14 +6,33 @@ plugins {
 
 android {
     namespace = "com.mtgpacksim.app"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.mtgpacksim.app"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        targetSdk = 36
+        versionCode = 2
+        versionName = "1.1"
+    }
+
+    // Two versions of the app:
+    //  personal = your own build (PackSim icon, official card back), installs over what you have now
+    //  store    = Google Play build (original icon/name, no Wizards logos)
+    flavorDimensions += "edition"
+    productFlavors {
+        create("personal") {
+            dimension = "edition"
+            applicationId = "com.mtgpacksim.app"
+            resValue("string", "app_name", "Pack Sim")
+            buildConfigField("boolean", "OFFICIAL_CARD_BACK", "true")
+        }
+        create("store") {
+            dimension = "edition"
+            applicationId = "com.packripper.app"
+            resValue("string", "app_name", "Pack Ripper")
+            buildConfigField("boolean", "OFFICIAL_CARD_BACK", "false")
+        }
     }
 
     // Fixed keystore so new builds install over old ones without uninstalling.
@@ -24,12 +43,22 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // Play upload key: supplied by GitHub Actions secrets, never stored in the repo.
+        val uploadStore = System.getenv("UPLOAD_KEYSTORE_PATH")
+        if (uploadStore != null && file(uploadStore).exists()) {
+            create("upload") {
+                storeFile = file(uploadStore)
+                storePassword = System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("UPLOAD_KEY_ALIAS") ?: "upload"
+                keyPassword = System.getenv("UPLOAD_KEY_PASSWORD") ?: System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
@@ -37,7 +66,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 }
 
 dependencies {

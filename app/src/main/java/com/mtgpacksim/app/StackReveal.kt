@@ -73,7 +73,7 @@ const val CARD_BACK_URL = "https://backs.scryfall.io/large/0/a/0aeebaf5-8c7d-463
 fun MtgCardBack(modifier: Modifier = Modifier) {
     Box(modifier.clip(CardShape)) {
         CardBack(Modifier.fillMaxSize())
-        AsyncImage(
+        if (BuildConfig.OFFICIAL_CARD_BACK) AsyncImage(
             model = CARD_BACK_URL,
             contentDescription = "Card back",
             contentScale = ContentScale.Crop,
@@ -198,6 +198,9 @@ private fun CardInfo(pulled: PulledCard) {
             overflow = TextOverflow.Ellipsis,
         )
         Text(pulled.tags.uppercase(), style = MaterialTheme.typography.labelMedium, color = rarityColor(pulled), textAlign = TextAlign.Center)
+        pulled.card.artist?.let {
+            Text("Illustrated by $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Text(
             formatUsd(pulled.price),
             style = MaterialTheme.typography.titleMedium,

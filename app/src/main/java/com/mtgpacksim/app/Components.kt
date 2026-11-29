@@ -82,7 +82,7 @@ fun CardFace(pulled: PulledCard, modifier: Modifier = Modifier, showBack: Boolea
             AsyncImage(
                 model = url,
                 contentDescription = card.name,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
             )
         }

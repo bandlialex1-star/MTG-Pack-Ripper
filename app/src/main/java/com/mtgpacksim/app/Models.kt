@@ -34,6 +34,7 @@ data class Card(
     val usdFoil: Double?,
     val usdEtched: Double?,
     val scryfallUri: String?,
+    val artist: String? = null,
     val isBonusSheet: Boolean = false,
 ) {
     val isBasicLand: Boolean
