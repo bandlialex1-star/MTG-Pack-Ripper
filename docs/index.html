@@ -408,31 +408,40 @@ function mountReveal(){
   const rest=askew(o.index),hit=isHit(p),acc=rcol(p);
   pile.innerHTML=piles+`<div class="top" style="--acc:${acc}"><div class="lift"><div class="flip"><div class="face">${backHtml()}</div><div class="face front">${faceHtml(p,hit)}</div></div></div></div>`;
   const top=pile.querySelector('.top'),lift=top.querySelector('.lift'),flipEl=top.querySelector('.flip');
-  let flip=0,dir=1,x=0,faceUp=false,busy=false,zoom=false;
+  const [backFace,frontFace]=flipEl.querySelectorAll('.face');
+  let flip=0,dir=1,x=0,faceUp=false,busy=false,zoom=false,anim=0;
+  // Animate flip (and x) in JS so the back/front swap happens exactly at the halfway point.
+  // Safari doesn't reliably hide the reverse side of a 3D-flipped element, so we never rely on it.
+  const tween=(toFlip,toX,ms,ease,done)=>{cancelAnimationFrame(anim);const f0=flip,x0=x,t0=performance.now();
+    const step=now=>{const k=Math.min(1,(now-t0)/ms),e=ease(k);flip=f0+(toFlip-f0)*e;x=x0+(toX-x0)*e;apply();
+      if(k<1)anim=requestAnimationFrame(step);else done&&done()};anim=requestAnimationFrame(step)};
+  const inOut=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+  const springy=k=>1+2.2*Math.pow(k-1,3)+1.2*Math.pow(k-1,2);
   const apply=(anim)=>{
+    backFace.style.visibility=flip<.5?'visible':'hidden';frontFace.style.visibility=flip<.5?'hidden':'visible';
     const settle=1-flip,l=1+.08*Math.sin(Math.PI*flip);
     const tilt=faceUp?x/110*8:0;
-    top.style.transition=anim||'none';flipEl.style.transition=anim||'none';
+    top.style.transition=anim||'none';flipEl.style.transition='none';
     top.style.transform=`translate(${x+rest.dx*settle}px,${rest.dy*settle}px) rotate(${tilt+rest.rot*settle}deg) scale(${zoom?1.38:1})`;
     flipEl.style.transform=`perspective(${W*2.2}px) rotateY(${180*flip*dir}deg) scale(${l})`;
     top.style.zIndex=zoom?20:2;
   };
   apply();
   const info=rv.querySelector('.info'),hint=rv.querySelector('.hint');
-  const finishFlip=()=>{if(busy||faceUp)return;busy=true;flip=1;x=0;apply('transform .36s ease-in-out');
-    setTimeout(()=>{faceUp=true;busy=false;lift.classList.add('hover');lift.querySelector('.front .cardimg').classList.add('shadow');
+  const finishFlip=()=>{if(busy||faceUp)return;busy=true;
+    tween(1,0,360,inOut,()=>{faceUp=true;busy=false;lift.classList.add('hover');lift.querySelector('.front .cardimg').classList.add('shadow');
       if(hit){const g=document.createElement('div');g.className='glow';top.prepend(g)}
       info.innerHTML=`<div class="n">${esc(p.c.name)}</div><div class="t" style="color:${acc}">${esc(tags(p).toUpperCase())}</div>${p.c.artist?`<div class="a">Illustrated by ${esc(p.c.artist)}</div>`:''}<div class="p" style="color:${(price(p)||0)>=5?'var(--gold)':'#fff'}">${fmt(price(p))}</div>`;
       info.classList.add('on');hint.textContent='Tap to zoom · swipe left or right for the next card';
       celebrate(rv,stage,pile,price(p));
       if(navigator.vibrate)navigator.vibrate(hit?40:10);
-    },360)};
+    })};
   const toss=d=>{if(busy||!faceUp)return;busy=true;zoom=false;x=d*700;apply('transform .24s ease-in');
     setTimeout(()=>{cancelAnimationFrame(fxRAF);o.index<o.pack.length-1?o.index++:o.phase='summary';o.phase==='summary'?render():mountReveal()},240)};
-  const settle=()=>{x=0;if(!faceUp)flip=0;apply('transform .3s cubic-bezier(.3,1.4,.5,1)')};
+  const settle=()=>{if(faceUp){x=0;apply('transform .3s cubic-bezier(.3,1.4,.5,1)')}else tween(0,0,300,springy)};
   // gestures on the untransformed stage so directions are never mirrored
   let sx=0,sy=0,st=0,dragging=false,pts=[];
-  stage.onpointerdown=e=>{if(busy)return;sx=e.clientX;sy=e.clientY;st=performance.now();dragging=true;pts=[[st,0]];stage.setPointerCapture(e.pointerId)};
+  stage.onpointerdown=e=>{if(busy)return;cancelAnimationFrame(anim);sx=e.clientX;sy=e.clientY;st=performance.now();dragging=true;pts=[[st,0]];stage.setPointerCapture(e.pointerId)};
   stage.onpointermove=e=>{if(!dragging||busy)return;const dx=e.clientX-sx;const t=performance.now();pts.push([t,dx]);if(pts.length>8)pts.shift();
     if(Math.abs(dx)<6)return;
     if(!faceUp){dir=dx>0?1:-1;flip=Math.min(Math.abs(dx)/200,.95);x=dx*.3}else x=dx;apply()};
