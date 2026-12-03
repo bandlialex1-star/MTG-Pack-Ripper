@@ -332,7 +332,7 @@ function renderChoose(){
   <p class="note">Card data and images from Scryfall. Pack contents follow approximate published collation, so odds are a simulation, not exact.</p></div>`;
 }
 function renderAbout(){
-  $app.innerHTML=bar('About','',{backBtn:true})+`<div class="scroll about"><h2 style="margin:6px 0 4px">Pack Sim</h2>
+  $app.innerHTML=bar('About','',{backBtn:true})+`<div class="scroll about"><h2 style="margin:6px 0 4px">Pack Sim</h2><p class="lbl">Web version 1.2</p>
   <p>A free, just-for-fun booster pack opening simulator. Pick a set and a pack type, rip it open and see what you pull.</p>
   <p class="lbl" style="margin-top:8px">Tip: in Safari, tap Share → Add to Home Screen to use it like an app.</p>
   <h3>Not affiliated with Wizards of the Coast</h3><p>Pack Sim is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Magic: The Gathering is a trademark of Wizards of the Coast LLC.</p>
@@ -406,7 +406,7 @@ function mountReveal(){
   // the rest of the pack, each card at its own fixed askew
   let piles='';for(let k=o.pack.length-1;k>o.index;k--){const a=askew(k);piles+=`<div class="c" style="transform:translate(${a.dx}px,${a.dy}px) rotate(${a.rot}deg)">${backHtml()}</div>`}
   const rest=askew(o.index),hit=isHit(p),acc=rcol(p);
-  pile.innerHTML=piles+`<div class="top" style="--acc:${acc}"><div class="lift"><div class="flip"><div class="face">${backHtml()}</div><div class="face front">${faceHtml(p,hit)}</div></div></div></div>`;
+  pile.innerHTML=piles+`<div class="top" style="--acc:${acc}"><div class="lift"><div class="flip"><div class="face">${backHtml()}</div><div class="face front" style="display:none">${faceHtml(p,hit)}</div></div></div></div>`;
   const top=pile.querySelector('.top'),lift=top.querySelector('.lift'),flipEl=top.querySelector('.flip');
   const [backFace,frontFace]=flipEl.querySelectorAll('.face');
   let flip=0,dir=1,x=0,faceUp=false,busy=false,zoom=false,anim=0;
@@ -418,7 +418,7 @@ function mountReveal(){
   const inOut=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
   const springy=k=>1+2.2*Math.pow(k-1,3)+1.2*Math.pow(k-1,2);
   const apply=(anim)=>{
-    backFace.style.visibility=flip<.5?'visible':'hidden';frontFace.style.visibility=flip<.5?'hidden':'visible';
+    const up=flip>=.5;backFace.style.display=up?'none':'';frontFace.style.display=up?'':'none';
     const settle=1-flip,l=1+.08*Math.sin(Math.PI*flip);
     const tilt=faceUp?x/110*8:0;
     top.style.transition=anim||'none';flipEl.style.transition='none';
