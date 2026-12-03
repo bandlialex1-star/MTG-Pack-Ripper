@@ -93,9 +93,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 .lift.hover{animation:bob 4.8s ease-in-out infinite}
 @keyframes bob{0%,100%{transform:translateY(-10px) rotate(-.7deg)}50%{transform:translateY(-14px) rotate(.7deg)}}
 .zoom.hover-calm .lift.hover{animation-duration:9s}
-.flip{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
-.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.face.front{transform:rotateY(180deg)}
+.flip{position:absolute;inset:0;will-change:transform}
+.face{position:absolute;inset:0}
 .shadow{box-shadow:0 10px 24px #0000008c}
 .hitb{box-shadow:0 0 0 3px var(--acc) inset}
 .foil{position:absolute;inset:0;background:linear-gradient(115deg,transparent 20%,#FF6EC740 32%,#73E8FF40 42%,#FFF17640 52%,#98FF9840 62%,#B388FF40 72%,transparent 84%);background-size:300% 300%;mix-blend-mode:screen;animation:fo 5.6s ease-in-out infinite alternate;pointer-events:none}
@@ -332,7 +331,7 @@ function renderChoose(){
   <p class="note">Card data and images from Scryfall. Pack contents follow approximate published collation, so odds are a simulation, not exact.</p></div>`;
 }
 function renderAbout(){
-  $app.innerHTML=bar('About','',{backBtn:true})+`<div class="scroll about"><h2 style="margin:6px 0 4px">Pack Sim</h2><p class="lbl">Web version 1.2</p>
+  $app.innerHTML=bar('About','',{backBtn:true})+`<div class="scroll about"><h2 style="margin:6px 0 4px">Pack Sim</h2><p class="lbl">Web version 1.3</p>
   <p>A free, just-for-fun booster pack opening simulator. Pick a set and a pack type, rip it open and see what you pull.</p>
   <p class="lbl" style="margin-top:8px">Tip: in Safari, tap Share → Add to Home Screen to use it like an app.</p>
   <h3>Not affiliated with Wizards of the Coast</h3><p>Pack Sim is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Magic: The Gathering is a trademark of Wizards of the Coast LLC.</p>
@@ -423,7 +422,9 @@ function mountReveal(){
     const tilt=faceUp?x/110*8:0;
     top.style.transition=anim||'none';flipEl.style.transition='none';
     top.style.transform=`translate(${x+rest.dx*settle}px,${rest.dy*settle}px) rotate(${tilt+rest.rot*settle}deg) scale(${zoom?1.38:1})`;
-    flipEl.style.transform=`perspective(${W*2.2}px) rotateY(${180*flip*dir}deg) scale(${l})`;
+    // 2D flip on the long edge: squeeze to a sliver, swap faces, widen again. No 3D, nothing mirrored.
+    const w=Math.max(.002,Math.abs(Math.cos(Math.PI*flip))),sk=dir*Math.sin(Math.PI*flip)*7*(flip<.5?1:-1);
+    flipEl.style.transform=`scale(${l}) scaleX(${w}) skewY(${sk}deg)`;
     top.style.zIndex=zoom?20:2;
   };
   apply();
