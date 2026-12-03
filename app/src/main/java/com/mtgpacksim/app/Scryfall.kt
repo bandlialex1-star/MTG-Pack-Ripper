@@ -75,9 +75,22 @@ object Scryfall {
     }
 
     /** Every printing in [set], plus any bonus-sheet child sets (Mystical Archive, Retro Artifacts, etc.). */
-    suspend fun cardsFor(set: MtgSet, bonusSets: List<MtgSet>, onProgress: (Int) -> Unit): List<Card> {
+    suspend fun cardsFor(
+        set: MtgSet,
+        bonusSets: List<MtgSet>,
+        onProgress: (Int) -> Unit,
+        mainSets: List<MtgSet> = emptyList(),
+    ): List<Card> {
         val out = mutableListOf<Card>()
         fetchSearch("e:${set.code}", bonus = false, out = out, onProgress = onProgress)
+        // Reprint sheets filed under a related set code count as part of the main pool.
+        for (m in mainSets) {
+            delay(SEARCH_DELAY_MS)
+            try {
+                fetchSearch("e:${m.code}", bonus = false, out = out, onProgress = onProgress)
+            } catch (e: IOException) {
+            }
+        }
         for (b in bonusSets) {
             delay(SEARCH_DELAY_MS)
             try {

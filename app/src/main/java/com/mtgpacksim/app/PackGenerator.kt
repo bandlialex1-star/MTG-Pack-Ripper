@@ -151,12 +151,18 @@ class PackGenerator(private val pool: CardPool, private val rng: Random = Random
         out += PulledCard(card, isFoil, slot)
     }
 
+    // Every card name gets an equal chance (however many printings it has), and no name repeats in a pack.
+    private val groupCache = HashMap<List<Card>, List<List<Card>>>()
+
     private fun pick(list: List<Card>): Card? {
         if (list.isEmpty()) return null
-        repeat(12) {
-            val c = list[rng.nextInt(list.size)]
-            if (used.add(c.id)) return c
+        val groups = groupCache.getOrPut(list) { list.groupBy { it.name }.values.toList() }
+        val start = rng.nextInt(groups.size)
+        for (i in groups.indices) {
+            val g = groups[(start + i) % groups.size]
+            if (used.add(g[0].name)) return g[rng.nextInt(g.size)]
         }
-        return list[rng.nextInt(list.size)]
+        val g = groups[start]
+        return g[rng.nextInt(g.size)]
     }
 }

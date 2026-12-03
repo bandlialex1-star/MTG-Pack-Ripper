@@ -192,6 +192,7 @@ async function getJson(url){
   if(!r.ok)throw new Error('Scryfall returned HTTP '+r.status);
   return r.json();
 }
+const MAIN_KIDS=['expansion','core','masters','draft_innovation'];
 const SKIP=new Set(['token','double_faced_token','emblem','art_series','planar','scheme','vanguard']);
 function parseCard(o,bonus){
   if(SKIP.has(o.layout)||o.oversized)return null;
@@ -214,8 +215,10 @@ function poolFor(set){
   const p=(async()=>{
     const out=[];const prog=n=>{const o=S.opening;if(o&&o.set.code===set.code&&o.loading){o.loaded=n;render()}};
     await search('e:'+set.code,false,out,prog);
-    for(const b of S.allSets.filter(x=>x.parent===set.code&&x.type==='masterpiece'&&!x.digital)){
-      await sleep(550);try{await search('e:'+b.code,true,out,prog)}catch(e){}}
+    const kids=S.allSets.filter(x=>x.parent===set.code&&!x.digital);
+    // reprint sheets filed under a related set code count as part of the main pool
+    for(const b of kids.filter(x=>MAIN_KIDS.includes(x.type))){await sleep(550);try{await search('e:'+b.code,false,out,prog)}catch(e){}}
+    for(const b of kids.filter(x=>x.type==='masterpiece')){await sleep(550);try{await search('e:'+b.code,true,out,prog)}catch(e){}}
     return makePool(out);
   })();
   p.catch(()=>{delete S.pools[set.code]});
@@ -234,12 +237,17 @@ function makePool(all){
 const usable=p=>p.commons.length||p.uncommons.length||p.rares.length;
 
 // ---------- pack generator (approximate published collation) ----------
+const nameGroups=new WeakMap();
+function byName(l){let g=nameGroups.get(l);if(!g){const m=new Map();for(const c of l){const k=c.name;m.has(k)?m.get(k).push(c):m.set(k,[c])}g=[...m.values()];nameGroups.set(l,g)}return g}
 function generate(P,type){
   const used=new Set(),out=[],ch=x=>Math.random()<x,or=(...l)=>l.find(a=>a.length)||[];
   const cp=()=>or(P.commons,P.uncommons,P.rares),up=()=>or(P.uncommons,P.commons,P.rares);
   const rp=()=>P.mythics.length&&ch(1/7.4)?P.mythics:or(P.rares,P.mythics,P.uncommons);
   const trp=()=>{const w=ch(1/6)?'mythic':'rare';return or(P.tRM.filter(c=>c.rarity===w),P.tRM)};
-  const pick=l=>{if(!l.length)return null;for(let i=0;i<12;i++){const c=l[Math.floor(Math.random()*l.length)];if(!used.has(c.id)){used.add(c.id);return c}}return l[Math.floor(Math.random()*l.length)]};
+  // Every card name gets an equal chance (however many printings it has), and no name repeats in a pack.
+  const pick=l=>{if(!l.length)return null;const g=byName(l),r=Math.floor(Math.random()*g.length);
+    for(let i=0;i<g.length;i++){const grp=g[(r+i)%g.length];if(!used.has(grp[0].name)){used.add(grp[0].name);return grp[Math.floor(Math.random()*grp.length)]}}
+    const grp=g[r];return grp[Math.floor(Math.random()*grp.length)]};
   const add=(l,foil,slot)=>{const m=l.filter(c=>foil?canFoil(c):canNon(c));const c=pick(m.length?m:l);if(!c)return;out.push({c,foil:foil?canFoil(c):!canNon(c),slot})};
   const rare=(foil,tc,slot='Rare / Mythic')=>{if(P.tRM.length&&ch(tc))add(trp(),foil,slot);else add(rp(),foil,slot)};
   const wild=(foil,slot,c,u,r,m,t)=>{const x=Math.random()*(c+u+r+m+t);add(x<c?cp():x<c+u?up():x<c+u+r?or(P.rares,P.uncommons):x<c+u+r+m?or(P.mythics,P.rares):or(P.tCU.concat(P.tRM),P.rares),foil,slot)};
@@ -331,7 +339,7 @@ function renderChoose(){
   <p class="note">Card data and images from Scryfall. Pack contents follow approximate published collation, so odds are a simulation, not exact.</p></div>`;
 }
 function renderAbout(){
-  $app.innerHTML=bar('About','',{backBtn:true})+`<div class="scroll about"><h2 style="margin:6px 0 4px">Pack Sim</h2><p class="lbl">Web version 1.3</p>
+  $app.innerHTML=bar('About','',{backBtn:true})+`<div class="scroll about"><h2 style="margin:6px 0 4px">Pack Sim</h2><p class="lbl">Web version 1.4</p>
   <p>A free, just-for-fun booster pack opening simulator. Pick a set and a pack type, rip it open and see what you pull.</p>
   <p class="lbl" style="margin-top:8px">Tip: in Safari, tap Share → Add to Home Screen to use it like an app.</p>
   <h3>Not affiliated with Wizards of the Coast</h3><p>Pack Sim is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Magic: The Gathering is a trademark of Wizards of the Coast LLC.</p>

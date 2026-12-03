@@ -175,7 +175,10 @@ class PackViewModel : ViewModel() {
                 val bonusSets = allSets.filter {
                     it.parentSetCode == set.code && it.setType == "masterpiece" && !it.digital
                 }
-                val cards = Scryfall.cardsFor(set, bonusSets) { n -> reportProgress(set.code, n) }
+                val mainSets = allSets.filter {
+                    it.parentSetCode == set.code && it.setType in BOOSTER_SET_TYPES && !it.digital
+                }
+                val cards = Scryfall.cardsFor(set, bonusSets, { n -> reportProgress(set.code, n) }, mainSets)
                 CardPool(set, cards)
             }
         }
